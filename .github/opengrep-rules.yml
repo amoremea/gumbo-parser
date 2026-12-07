@@ -1,0 +1,14 @@
+
+rules:
+  - id: c.security.unsafe-gets
+    message: "Critical security issue: unsafe gets() function detected"
+    languages:
+      - c
+    severity: ERROR
+    metadata:
+      category: security
+      cwe:
+        - "CWE-242: Use of Inherently Dangerous Function"
+      confidence: HIGH
+      impact: HIGH
+    pattern: gets(...)

@@ -1,0 +1,72 @@
+
+name: Security Static Analysis
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+jobs:
+  opengrep:
+    name: Opengrep Security Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Opengrep
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/opengrep/opengrep/main/install.sh | bash
+
+      - name: Run security analysis
+        run: |
+          opengrep scan \
+            --config p/security-audit \
+            --config .github/opengrep-rules.yml \
+            --json-output opengrep-report.json \
+            .
+
+      - name: Security Gate
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          import os
+
+          report_path = "opengrep-report.json"
+
+          if not os.path.exists(report_path):
+              print("SECURITY GATE FAILED: report not found.")
+              sys.exit(1)
+
+          with open(report_path, encoding="utf-8") as file:
+              report = json.load(file)
+
+          critical = []
+
+          for finding in report.get("results", []):
+              extra = finding.get("extra", {})
+              severity = str(extra.get("severity", "")).upper()
+              metadata = extra.get("metadata", {})
+              cwe = metadata.get("cwe", [])
+
+              if severity in ("ERROR", "CRITICAL") and cwe:
+                  critical.append(finding)
+
+          if critical:
+              print(f"SECURITY GATE FAILED: {len(critical)} critical CWE findings.")
+              for finding in critical:
+                  print(
+                      finding.get("path"),
+                      finding.get("start", {}).get("line"),
+                      finding.get("check_id"),
+                      finding.get("extra", {}).get("metadata", {}).get("cwe")
+                  )
+              sys.exit(1)
+
+          print("SECURITY GATE PASSED: No critical CWE findings.")
+          PY
