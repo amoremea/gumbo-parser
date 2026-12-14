@@ -1,0 +1,35 @@
+name: SCA Security Gate Test
+
+on:
+  push:
+    branches:
+      - sca-gate-test
+
+permissions:
+  contents: read
+
+jobs:
+  security-gate:
+    name: Test Critical Vulnerability Blocking
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan vulnerable SBOM
+        uses: anchore/scan-action@v7
+        with:
+          sbom: reports/fastapi-sbom-cyclonedx.json
+          fail-build: true
+          severity-cutoff: critical
+          output-format: json
+          output-file: grype-test-report.json
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sca-gate-test-report
+          path: grype-test-report.json
+          if-no-files-found: ignore
