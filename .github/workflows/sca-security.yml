@@ -1,0 +1,43 @@
+﻿name: Syft and Grype SCA
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  security-scan:
+    name: SBOM and Vulnerability Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+
+      - name: Scan SBOM with Grype
+        uses: anchore/scan-action@v7
+        with:
+          sbom: sbom.cyclonedx.json
+          fail-build: true
+          severity-cutoff: critical
+          output-format: json
+          output-file: grype-report.json
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sca-security-reports
+          path: |
+            sbom.cyclonedx.json
+            grype-report.json
+          if-no-files-found: ignore
